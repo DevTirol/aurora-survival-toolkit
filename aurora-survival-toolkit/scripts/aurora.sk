@@ -1,0 +1,201 @@
+# ============================================================
+# Aurora Survival Toolkit
+# Minecraft Java Edition | Paper/Spigot | Skript plugin
+# Main script: aurora.sk
+# ============================================================
+
+options:
+    prefix: &8[&bAurora&8] &7
+
+# -------------------------
+# Spawn
+# -------------------------
+
+command /spawn:
+    permission: aurora.spawn
+    permission message: {@prefix}&cYou do not have permission to use this command.
+    trigger:
+        if {aurora.spawn} is not set:
+            send "{@prefix}&cThe server spawn has not been configured."
+            stop
+        teleport player to {aurora.spawn}
+        send "{@prefix}&aYou have been teleported to spawn."
+
+command /aurora <text> [<text>]:
+    permission: aurora.admin
+    permission message: {@prefix}&cYou do not have permission to use this command.
+    trigger:
+        if arg-1 is "setspawn":
+            set {aurora.spawn} to location of player
+            send "{@prefix}&aServer spawn location saved."
+        else if arg-1 is "setwarp":
+            if arg-2 is not set:
+                send "{@prefix}&cUsage: /aurora setwarp <name>"
+                stop
+            set {aurora.warps::%arg-2%} to location of player
+            send "{@prefix}&aWarp &f%arg-2% &ahas been saved."
+        else if arg-1 is "delwarp":
+            if arg-2 is not set:
+                send "{@prefix}&cUsage: /aurora delwarp <name>"
+                stop
+            if {aurora.warps::%arg-2%} is not set:
+                send "{@prefix}&cThat warp does not exist."
+                stop
+            delete {aurora.warps::%arg-2%}
+            send "{@prefix}&aWarp &f%arg-2% &ahas been deleted."
+        else if arg-1 is "reload":
+            execute console command "sk reload aurora"
+        else:
+            send "&8&m--------------------------------"
+            send "&bAurora Survival Toolkit &7admin help"
+            send "&7/aurora setspawn"
+            send "&7/aurora setwarp <name>"
+            send "&7/aurora delwarp <name>"
+            send "&7/aurora reload"
+            send "&8&m--------------------------------"
+
+# -------------------------
+# Player homes
+# -------------------------
+
+command /sethome:
+    permission: aurora.home
+    permission message: {@prefix}&cYou do not have permission to use this command.
+    trigger:
+        set {aurora.home::%uuid of player%} to location of player
+        send "{@prefix}&aYour home location has been saved."
+
+command /home:
+    permission: aurora.home
+    permission message: {@prefix}&cYou do not have permission to use this command.
+    trigger:
+        if {aurora.home::%uuid of player%} is not set:
+            send "{@prefix}&cYou have not set a home yet. Use /sethome."
+            stop
+        teleport player to {aurora.home::%uuid of player%}
+        send "{@prefix}&aWelcome home."
+
+command /delhome:
+    permission: aurora.home
+    permission message: {@prefix}&cYou do not have permission to use this command.
+    trigger:
+        if {aurora.home::%uuid of player%} is not set:
+            send "{@prefix}&cYou do not have a home to delete."
+            stop
+        delete {aurora.home::%uuid of player%}
+        send "{@prefix}&aYour home has been deleted."
+
+# -------------------------
+# Public warps
+# -------------------------
+
+command /warp <text>:
+    permission: aurora.warp
+    permission message: {@prefix}&cYou do not have permission to use this command.
+    trigger:
+        if {aurora.warps::%arg-1%} is not set:
+            send "{@prefix}&cThat warp does not exist."
+            stop
+        teleport player to {aurora.warps::%arg-1%}
+        send "{@prefix}&aTeleported to warp &f%arg-1%&a."
+
+command /warps:
+    permission: aurora.warp
+    permission message: {@prefix}&cYou do not have permission to use this command.
+    trigger:
+        send "&8&m--------------------------------"
+        send "&bAvailable warps:"
+        if {aurora.warps::*} is not set:
+            send "&7No warps have been created yet."
+        else:
+            loop indices of {aurora.warps::*}:
+                send "&8- &f%loop-value%"
+        send "&8&m--------------------------------"
+
+# -------------------------
+# Player-to-player teleport requests
+# -------------------------
+
+command /tpa <player>:
+    permission: aurora.tpa
+    permission message: {@prefix}&cYou do not have permission to use this command.
+    trigger:
+        if arg-1 is player:
+            send "{@prefix}&cYou cannot send a teleport request to yourself."
+            stop
+        set {aurora.tpa::%uuid of arg-1%} to uuid of player
+        send "{@prefix}&aTeleport request sent to &f%arg-1%&a."
+        send "{@prefix}&f%player% &7wants to teleport to you. Use &a/tpaccept &7or &c/tpdeny&7." to arg-1
+
+command /tpaccept:
+    permission: aurora.tpa
+    permission message: {@prefix}&cYou do not have permission to use this command.
+    trigger:
+        if {aurora.tpa::%uuid of player%} is not set:
+            send "{@prefix}&cYou do not have a pending teleport request."
+            stop
+        set {_requester} to {aurora.tpa::%uuid of player%}
+        delete {aurora.tpa::%uuid of player%}
+        loop all players:
+            if uuid of loop-player is {_requester}:
+                teleport loop-player to player
+                send "{@prefix}&aYour teleport request was accepted." to loop-player
+                send "{@prefix}&aTeleport request accepted."
+                stop
+
+command /tpdeny:
+    permission: aurora.tpa
+    permission message: {@prefix}&cYou do not have permission to use this command.
+    trigger:
+        if {aurora.tpa::%uuid of player%} is not set:
+            send "{@prefix}&cYou do not have a pending teleport request."
+            stop
+        set {_requester} to {aurora.tpa::%uuid of player%}
+        delete {aurora.tpa::%uuid of player%}
+        send "{@prefix}&7Teleport request denied."
+        loop all players:
+            if uuid of loop-player is {_requester}:
+                send "{@prefix}&cYour teleport request was denied." to loop-player
+                stop
+
+# -------------------------
+# Utility commands
+# -------------------------
+
+command /workbench:
+    permission: aurora.utility
+    permission message: {@prefix}&cYou do not have permission to use this command.
+    trigger:
+        open crafting table inventory to player
+
+command /enderchest:
+    permission: aurora.utility
+    permission message: {@prefix}&cYou do not have permission to use this command.
+    trigger:
+        open player's ender chest to player
+
+command /heal:
+    permission: aurora.heal
+    permission message: {@prefix}&cYou do not have permission to use this command.
+    trigger:
+        set health of player to max health of player
+        send "{@prefix}&aYour health has been restored."
+
+command /feed:
+    permission: aurora.feed
+    permission message: {@prefix}&cYou do not have permission to use this command.
+    trigger:
+        set food level of player to 20
+        set saturation of player to 20
+        send "{@prefix}&aYour hunger has been restored."
+
+# -------------------------
+# Join messages
+# -------------------------
+
+on join:
+    if {aurora.firstjoin::%uuid of player%} is not set:
+        set {aurora.firstjoin::%uuid of player%} to true
+        broadcast "{@prefix}&bWelcome &f%player% &bto the server for the first time!"
+    else:
+        send "{@prefix}&aWelcome back, &f%player%&a!" to player
